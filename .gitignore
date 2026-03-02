@@ -1,0 +1,36 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.spec
+*.egg-info/
+.eggs/
+.env
+.venv/
+venv/
+ENV/
+build/
+dist/
+*.log
+
+# IDEs
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# App state / runtime
+app/tmp/
+app/*.log
+app/state.json
+app/state.lock
+
+# Packaging artifacts
+*.exe
+
+# Reports & converted output
+_conversion_report.txt
+md/

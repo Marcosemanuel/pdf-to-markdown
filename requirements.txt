@@ -1,0 +1,5 @@
+﻿# PDF to Markdown Converter - Desktop GUI & API
+pymupdf>=1.23
+flask>=3.0
+portalocker>=2.8
+ttkbootstrap>=1.10

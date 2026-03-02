@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF to Markdown Converter</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #e0e0e0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            font-size: 2rem;
+            background: linear-gradient(90deg, #00d4ff, #00ff88);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 8px;
+        }
+
+        .subtitle {
+            color: #888;
+            font-size: 0.9rem;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 24px;
+            margin-bottom: 20px;
+        }
+
+        .card-title {
+            font-size: 1.1rem;
+            color: #00d4ff;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-title::before {
+            content: '';
+            display: inline-block;
+            width: 4px;
+            height: 20px;
+            background: linear-gradient(180deg, #00d4ff, #00ff88);
+            border-radius: 2px;
+        }
+
+        /* Status Badge */
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .status-running {
+            background: rgba(0, 255, 136, 0.2);
+            color: #00ff88;
+            border: 1px solid rgba(0, 255, 136, 0.3);
+        }
+
+        .status-running .dot {
+            animation: pulse 1s infinite;
+        }
+
+        .status-paused {
+            background: rgba(255, 193, 7, 0.2);
+            color: #ffc107;
+            border: 1px solid rgba(255, 193, 7, 0.3);
+        }
+
+        .status-stopped {
+            background: rgba(255, 107, 107, 0.2);
+            color: #ff6b6b;
+            border: 1px solid rgba(255, 107, 107, 0.3);
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        /* Progress Bar */
+        .progress-container {
+            margin: 20px 0;
+        }
+
+        .progress-bar-wrapper {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            height: 24px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #00d4ff, #00ff88);
+            border-radius: 10px;
+            transition: width 0.5s ease;
+            position: relative;
+        }
+
+        .progress-bar::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(
+                90deg,
+                transparent 0%,
+                rgba(255, 255, 255, 0.2) 50%,
+                transparent 100%
+            );
+            animation: shimmer 2s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        .progress-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-weight: 600;
+            font-size: 0.85rem;
+            color: #fff;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 16px;
+            margin-top: 20px;
+        }
+
+        .stat-item {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .stat-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: #00d4ff;
+            margin-bottom: 4px;
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stat-item.done .stat-value { color: #00ff88; }
+        .stat-item.failed .stat-value { color: #ff6b6b; }
+        .stat-item.ocr .stat-value { color: #ffc107; }
+        .stat-item.skipped .stat-value { color: #888; }
+
+        /* Directories */
+        .directory-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            margin-bottom: 10px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 0.85rem;
+        }
+
+        .directory-label {
+            color: #888;
+            min-width: 80px;
+        }
+
+        .directory-path {
+            color: #00d4ff;
+            word-break: break-all;
+        }
+
+        /* Current File */
+        .current-file {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 16px;
+            background: rgba(0, 212, 255, 0.1);
+            border-radius: 8px;
+            border: 1px solid rgba(0, 212, 255, 0.2);
+        }
+
+        .file-icon {
+            font-size: 1.5rem;
+        }
+
+        .file-name {
+            font-family: 'Consolas', 'Monaco', monospace;
+            color: #00d4ff;
+            font-size: 0.9rem;
+        }
+
+        .no-file {
+            color: #666;
+            font-style: italic;
+        }
+
+        /* Buttons */
+        .button-group {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-start {
+            background: linear-gradient(135deg, #00ff88, #00d4aa);
+            color: #000;
+        }
+
+        .btn-start:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 255, 136, 0.3);
+        }
+
+        .btn-pause {
+            background: linear-gradient(135deg, #ffc107, #ff9800);
+            color: #000;
+        }
+
+        .btn-pause:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(255, 193, 7, 0.3);
+        }
+
+        .btn-resume {
+            background: linear-gradient(135deg, #00d4ff, #0099cc);
+            color: #000;
+        }
+
+        .btn-resume:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 212, 255, 0.3);
+        }
+
+        .btn-stop {
+            background: linear-gradient(135deg, #ff6b6b, #ff4757);
+            color: #fff;
+        }
+
+        .btn-stop:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(255, 107, 107, 0.3);
+        }
+
+        /* Log Viewer */
+        .log-viewer {
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 8px;
+            padding: 16px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 0.75rem;
+            line-height: 1.6;
+            max-height: 300px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .log-viewer::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .log-viewer::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+        }
+
+        .log-viewer::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+        }
+
+        .log-line {
+            padding: 2px 0;
+        }
+
+        .log-line.error {
+            color: #ff6b6b;
+        }
+
+        .log-line.warning {
+            color: #ffc107;
+        }
+
+        .log-line.info {
+            color: #00d4ff;
+        }
+
+        .log-line.done {
+            color: #00ff88;
+        }
+
+        /* Update indicator */
+        .update-indicator {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            font-size: 0.75rem;
+            color: #666;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .update-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #00ff88;
+            animation: blink 2s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 1; }
+        }
+
+        /* Responsive */
+        @media (max-width: 600px) {
+            h1 { font-size: 1.5rem; }
+            .card { padding: 16px; }
+            .stats-grid { grid-template-columns: repeat(2, 1fr); }
+            .btn { padding: 10px 16px; font-size: 0.8rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📄 PDF to Markdown Converter</h1>
+            <p class="subtitle">Batch conversion with OCR fallback</p>
+        </header>
+
+        <!-- Status & Controls -->
+        <div class="card">
+            <div class="card-title">Status & Controls</div>
+            
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px;">
+                <div class="status-badge status-stopped" id="statusBadge">
+                    <span class="dot"></span>
+                    <span id="statusText">STOPPED</span>
+                </div>
+                
+                <div class="button-group">
+                    <button class="btn btn-start" id="btnStart" onclick="startConversion()">
+                        ▶ Start
+                    </button>
+                    <button class="btn btn-pause" id="btnPause" onclick="pauseConversion()" disabled>
+                        ⏸ Pause
+                    </button>
+                    <button class="btn btn-resume" id="btnResume" onclick="resumeConversion()" disabled>
+                        ▶ Resume
+                    </button>
+                    <button class="btn btn-stop" id="btnStop" onclick="stopConversion()" disabled>
+                        ⏹ Stop
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Progress -->
+        <div class="card">
+            <div class="card-title">Progress</div>
+            
+            <div class="progress-container">
+                <div class="progress-bar-wrapper">
+                    <div class="progress-bar" id="progressBar" style="width: 0%"></div>
+                    <span class="progress-text" id="progressText">0%</span>
+                </div>
+            </div>
+            
+            <div class="stats-grid">
+                <div class="stat-item">
+                    <div class="stat-value" id="statTotal">0</div>
+                    <div class="stat-label">Total</div>
+                </div>
+                <div class="stat-item done">
+                    <div class="stat-value" id="statDone">0</div>
+                    <div class="stat-label">Converted</div>
+                </div>
+                <div class="stat-item failed">
+                    <div class="stat-value" id="statFailed">0</div>
+                    <div class="stat-label">Failed</div>
+                </div>
+                <div class="stat-item ocr">
+                    <div class="stat-value" id="statOcr">0</div>
+                    <div class="stat-label">OCR</div>
+                </div>
+                <div class="stat-item skipped">
+                    <div class="stat-value" id="statSkipped">0</div>
+                    <div class="stat-label">Skipped</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="statPending">0</div>
+                    <div class="stat-label">Pending</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Current File -->
+        <div class="card">
+            <div class="card-title">Current File</div>
+            <div class="current-file">
+                <span class="file-icon">📄</span>
+                <span class="file-name" id="currentFile">
+                    <span class="no-file">No file being processed</span>
+                </span>
+            </div>
+        </div>
+
+        <!-- Directories -->
+        <div class="card">
+            <div class="card-title">Directories</div>
+            <div class="directory-item">
+                <span class="directory-label">📥 Input:</span>
+                <span class="directory-path" id="inputDir">-</span>
+            </div>
+            <div class="directory-item">
+                <span class="directory-label">📤 Output:</span>
+                <span class="directory-path" id="outputDir">-</span>
+            </div>
+        </div>
+
+        <!-- Log Viewer -->
+        <div class="card">
+            <div class="card-title">Log Output</div>
+            <div class="log-viewer" id="logViewer">
+                <div class="log-line">Waiting for logs...</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="update-indicator">
+        <span class="update-dot"></span>
+        <span>Auto-updates every 2s</span>
+    </div>
+
+    <script>
+        const API_BASE = '';
+        let updateInterval = null;
+
+        // Fetch status from API
+        async function fetchStatus() {
+            try {
+                const response = await fetch(`${API_BASE}/api/status`);
+                if (!response.ok) throw new Error('Failed to fetch status');
+                return await response.json();
+            } catch (error) {
+                console.error('Error fetching status:', error);
+                return null;
+            }
+        }
+
+        // Update UI with status data
+        function updateUI(data) {
+            if (!data) return;
+
+            // Status badge
+            const badge = document.getElementById('statusBadge');
+            const statusText = document.getElementById('statusText');
+            const status = data.status || 'stopped';
+            
+            badge.className = 'status-badge status-' + status;
+            statusText.textContent = status.toUpperCase();
+
+            // Buttons
+            const btnStart = document.getElementById('btnStart');
+            const btnPause = document.getElementById('btnPause');
+            const btnResume = document.getElementById('btnResume');
+            const btnStop = document.getElementById('btnStop');
+
+            btnStart.disabled = status === 'running' || status === 'paused';
+            btnPause.disabled = status !== 'running';
+            btnResume.disabled = status !== 'paused';
+            btnStop.disabled = status === 'stopped';
+
+            // Progress
+            const progress = data.progress || {};
+            const percentage = progress.percentage || 0;
+            
+            document.getElementById('progressBar').style.width = percentage + '%';
+            document.getElementById('progressText').textContent = percentage.toFixed(1) + '%';
+
+            // Stats
+            document.getElementById('statTotal').textContent = progress.total || 0;
+            document.getElementById('statDone').textContent = progress.done || 0;
+            document.getElementById('statFailed').textContent = progress.failed || 0;
+            document.getElementById('statOcr').textContent = progress.ocr_processed || 0;
+            document.getElementById('statSkipped').textContent = progress.skipped || 0;
+            document.getElementById('statPending').textContent = progress.pending || 0;
+
+            // Current file
+            const currentFileEl = document.getElementById('currentFile');
+            if (data.current_file) {
+                currentFileEl.innerHTML = data.current_file;
+            } else {
+                currentFileEl.innerHTML = '<span class="no-file">No file being processed</span>';
+            }
+
+            // Directories
+            document.getElementById('inputDir').textContent = data.input_dir || '-';
+            document.getElementById('outputDir').textContent = data.output_dir || '-';
+
+            // Logs
+            updateLogs(data.log_tail || []);
+        }
+
+        // Update log viewer
+        function updateLogs(lines) {
+            const logViewer = document.getElementById('logViewer');
+            
+            if (lines.length === 0) {
+                logViewer.innerHTML = '<div class="log-line">No logs yet...</div>';
+                return;
+            }
+
+            const html = lines.map(line => {
+                let className = 'log-line';
+                const lineLower = line.toLowerCase();
+                
+                if (lineLower.includes('error') || lineLower.includes('failed')) {
+                    className += ' error';
+                } else if (lineLower.includes('warning')) {
+                    className += ' warning';
+                } else if (lineLower.includes('[done]') || lineLower.includes('completed')) {
+                    className += ' done';
+                } else if (lineLower.includes('info') || lineLower.includes('starting') || lineLower.includes('[ocr]')) {
+                    className += ' info';
+                }
+                
+                return `<div class="${className}">${escapeHtml(line)}</div>`;
+            }).join('');
+
+            logViewer.innerHTML = html;
+            
+            // Auto-scroll to bottom
+            logViewer.scrollTop = logViewer.scrollHeight;
+        }
+
+        // Escape HTML
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // API Actions
+        async function startConversion() {
+            await sendAction('/api/start');
+        }
+
+        async function pauseConversion() {
+            await sendAction('/api/pause');
+        }
+
+        async function resumeConversion() {
+            await sendAction('/api/resume');
+        }
+
+        async function stopConversion() {
+            await sendAction('/api/stop');
+        }
+
+        async function sendAction(endpoint) {
+            try {
+                const response = await fetch(`${API_BASE}${endpoint}`, {
+                    method: 'POST'
+                });
+                const data = await response.json();
+                console.log('Action response:', data);
+                
+                // Immediate refresh
+                const status = await fetchStatus();
+                updateUI(status);
+            } catch (error) {
+                console.error('Error sending action:', error);
+                alert('Error: ' + error.message);
+            }
+        }
+
+        // Auto-update loop
+        async function startAutoUpdate() {
+            // Initial fetch
+            const status = await fetchStatus();
+            updateUI(status);
+
+            // Update every 2 seconds
+            updateInterval = setInterval(async () => {
+                const status = await fetchStatus();
+                updateUI(status);
+            }, 2000);
+        }
+
+        // Start on page load
+        document.addEventListener('DOMContentLoaded', startAutoUpdate);
+    </script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+    "input_dir": "C:\\Users\\Alienware Marcos\\Desktop\\PCDT",
+    "output_dir": "C:\\Users\\Alienware Marcos\\Desktop\\PCDT\\md",
+    "app_dir": "C:\\Users\\Alienware Marcos\\Desktop\\PCDT\\_app",
+    "server": {
+        "host": "127.0.0.1",
+        "port": 8787
+    },
+    "conversion": {
+        "max_workers": 4,
+        "overwrite": false,
+        "min_chars_per_page": 50,
+        "sample_pages": 3,
+        "ocr_timeout": 600
+    },
+    "logging": {
+        "max_log_size_mb": 10,
+        "tail_lines": 50
+    }
+}
